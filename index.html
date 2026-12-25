@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Daily log</title>
+<style>
+body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;box-sizing:border-box;text-align:center;font:17px/1.5 system-ui,sans-serif;background:#e8edf1;color:#1b2a3a}
+p{margin:0;max-width:20em} button{font:inherit;font-weight:600;border:0;border-radius:14px;padding:12px 24px;min-height:48px;background:#2b5475;color:#fff}
+@media (prefers-color-scheme:dark){body{background:#151c26;color:#e6edf4} button{background:#8fb4d6;color:#10202f}}
+</style>
+</head>
+<body>
+<p id="m">Loading</p>
+<script>
+(function(){
+  var API='https://script.google.com/macros/s/AKfycbxStJ7Q_eUeyaSVwWqiMwIsGiS8v2gdz71HEyLo2w2tJyS3w7cAY5csf497kMw1_x7Cnw/exec';
+  var key=location.hash.slice(1), m=document.getElementById('m'), kept=null;
+  function show(html){ document.open(); document.write(html); document.close(); }
+  function say(text){
+    m.textContent=text;
+    if(!document.querySelector('button')&&key){ var b=document.createElement('button'); b.textContent='Try again'; b.onclick=function(){ location.reload(); }; document.body.append(b); }
+  }
+  addEventListener('hashchange',function(){ location.reload(); });
+  if(!key){ say('Open this page with the full link you were given.'); return; }
+  try{ kept=localStorage.getItem('tl2.page'); }catch(e){}
+  if(kept){ show(kept); return; }
+  fetch(API,{method:'POST',credentials:'omit',body:JSON.stringify({key:key,fn:'getPage'})})
+    .then(function(r){ return r.json(); })
+    .then(function(r){
+      if(!r.ok){ say(r.error==='key'?'This link isn\u2019t right. Check you have the full link.':'Something went wrong. Try again in a minute.'); return; }
+      try{ localStorage.setItem('tl2.page',r.data); }catch(e){}
+      show(r.data);
+    })
+    .catch(function(){ say('Couldn\u2019t connect. Check the internet connection.'); });
+})();
+</script>
+</body>
+</html>
