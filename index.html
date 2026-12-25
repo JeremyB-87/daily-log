@@ -28,7 +28,8 @@ p{margin:0;max-width:20em} button{font:inherit;font-weight:600;border:0;border-r
   addEventListener('hashchange',function(){ location.reload(); });
   if(!key){ say('Open this page with the full link you were given.'); return; }
   try{ kept=localStorage.getItem('tl2.page'); }catch(e){}
-  if(kept){ show(kept); return; }
+  /* Wait until this page has finished loading, or the app would be added to it instead of replacing it. */
+  if(kept){ addEventListener('load',function(){ setTimeout(function(){ show(kept); },0); }); return; }
   fetch(API,{method:'POST',credentials:'omit',body:JSON.stringify({key:key,fn:'getPage'})})
     .then(function(r){ return r.json(); })
     .then(function(r){
