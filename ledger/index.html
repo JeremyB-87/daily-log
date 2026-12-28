@@ -37,7 +37,7 @@ input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radi
 .row:first-of-type{border-top:0}.row>div{min-width:0;flex:1}.row .n{flex:none;font-variant-numeric:tabular-nums;font-weight:600}
 .row small{display:block;color:var(--soft);font-size:14px;overflow-wrap:anywhere}
 .row input[type=checkbox]{width:26px;min-height:26px;height:26px;flex:none;accent-color:var(--main)}
-.more{display:grid;gap:10px}.more button{text-align:left;font-weight:600}.more small{display:block;font-weight:400;color:var(--soft)}
+.more{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.more button{text-align:left;font-weight:600;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;line-height:1.3;display:flex;flex-direction:column;justify-content:flex-start}.more small{display:block;margin-top:3px;font-weight:400;color:var(--soft)}
 ol{margin:0;padding-left:22px}li{margin:0 0 12px}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));max-width:528px;margin:auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:14px 16px;text-align:center;font-weight:600}
 [hidden]{display:none!important}
@@ -120,6 +120,9 @@ function home(){
     el('p',{class:'soft',text:Math.abs(b.open)<.005?'Every month is finished.':'Months not finished yet: '+(b.open>0?S.other+' owes you ':'you owe '+S.other+' ')+money(Math.abs(b.open))}),
     offline||Q.length?el('p',{class:'bad soft',text:Q.length?Q.length+(Q.length===1?' entry is':' entries are')+' waiting to send.'+(offline?' They\u2019ll go when you\u2019re back online.':''):'Offline. Showing the last figures.'}):null));
 
+  function big(t,s,v){return el('button',{onclick:function(){go(v)}},t,el('small',{text:s}))}
+  out.push(el('div',{class:'more',role:'group','aria-label':'Other ways to add'},big('Catch up from ANZ','Pick a file and tick what\u2019s shared','file'),big('Add a bill','Power, gas, internet or water','bill')));
+
   f.ready=function(){return num(f.amount)>0&&(f.shop&&f.shop!=='Other'||f.shop==='Other'&&f.other.trim())&&f.type};
   var add=el('section',{'aria-label':'Add shopping'},el('h2',{text:'Add shopping'}),amount(f),el('p',{class:'lab',text:'Shop'}),
     chips(S.chips.concat('Other'),f.shop,function(x){f.shop=x;var m=match(x);f.type=m?m[1]:f.type&&x==='Other'?f.type:''},'chips','Shop'),
@@ -147,9 +150,6 @@ function home(){
   mine.forEach(function(x){rec.append(el('div',{class:'row'},el('div',{},x.shop,el('small',{text:nice(x.date)+' \u00b7 '+x.type+(x.wait?' \u00b7 Waiting to send':x.source==='Phone'?'':' \u00b7 '+x.source)})),el('span',{class:'n',text:money(x.amount)}),
     el('button',{class:'link',text:'Undo','aria-label':'Undo '+x.shop+' '+money(x.amount),onclick:function(){undo(x)}})))});
   out.push(rec);
-
-  function big(t,s,v){return el('button',{onclick:function(){go(v)}},t,el('small',{text:s}))}
-  out.push(el('section',{class:'more','aria-label':'More'},big('Catch up from ANZ','Pick a file and tick what\u2019s shared','file'),big('Add a bill','Power, gas, internet or water','bill')));
   return out;
 }
 function owes(n){return Math.abs(n)<.005?'Even':n>0?S.other+' owes you '+money(n):'You owe '+S.other+' '+money(-n)}

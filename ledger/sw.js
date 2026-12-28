@@ -1,5 +1,5 @@
 /* Lets the page open without signal. The ledger itself is never cached here. */
-const NAME = 'home-ledger-6', FILES = ['./', 'icon.png'];
+const NAME = 'home-ledger-7', FILES = ['./', 'icon.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('home-ledger-') && n !== NAME).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
