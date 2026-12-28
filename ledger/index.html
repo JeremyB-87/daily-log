@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Home Ledger">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<title>Home Ledger</title>
+<style>
+:root{--bg:#eef2ef;--card:#fff;--ink:#1d2b27;--soft:#566861;--line:#d5ded9;--main:#2f4b45;--on:#fff;--tint:#dfe9e4;--bad:#a23420}
+@media (prefers-color-scheme:dark){:root{--bg:#131a18;--card:#1d2724;--ink:#e6eeea;--soft:#a3b5ae;--line:#33413c;--main:#a5cabd;--on:#12211c;--tint:#2a3a35;--bad:#f0a08f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:560px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom))}
+h1{font-size:24px;line-height:1.25;margin:4px 0 2px}h2{font-size:18px;margin:0 0 10px}p{margin:0 0 10px}
+.soft{color:var(--soft);font-size:15px}.bad{color:var(--bad)}
+section{background:var(--card);border-radius:16px;padding:16px;margin-top:14px}
+button,input,select{font:inherit;color:inherit}
+button{border:0;border-radius:12px;min-height:46px;padding:10px 16px;background:var(--tint);cursor:pointer}
+button.main{background:var(--main);color:var(--on);font-weight:600;width:100%;min-height:52px}
+button.link{background:none;color:var(--main);padding:8px 4px;min-height:44px;font-weight:600}
+button:disabled{opacity:.45}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+label,.lab{display:block;font-size:15px;font-weight:600;margin:14px 0 6px}
+input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 12px;font-size:17px}
+.money{position:relative}.money b{position:absolute;left:14px;top:12px;font-size:26px}.money input{font-size:28px;font-weight:600;padding:10px 12px 10px 36px;min-height:62px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border:1px solid var(--line);background:none;padding:8px 14px;min-height:44px}
+.chips button[aria-pressed=true]{background:var(--main);color:var(--on);border-color:var(--main);font-weight:600}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}.seg button{padding:8px 4px}
+.row{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}.row>div{min-width:0;flex:1}.row .n{flex:none;font-variant-numeric:tabular-nums;font-weight:600}
+.row small{display:block;color:var(--soft);font-size:14px;overflow-wrap:anywhere}
+.row input[type=checkbox]{width:26px;min-height:26px;height:26px;flex:none;accent-color:var(--main)}
+.more{display:grid;gap:10px}.more button{text-align:left;font-weight:600}.more small{display:block;font-weight:400;color:var(--soft)}
+ol{margin:0;padding-left:22px}li{margin:0 0 12px}
+.copy{display:flex;gap:8px;margin-top:6px}.copy code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--bg);border-radius:10px;padding:12px;font-size:13px}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));max-width:528px;margin:auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:14px 16px;text-align:center;font-weight:600}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="app"><p class="soft" style="margin-top:40vh;text-align:center">Loading</p></main>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script>
+(function(){
+'use strict';
+var API='https://script.google.com/macros/s/AKfycbySDCJzwctC9k3e5wdvIl94ULBtAxqU_DAAmuDu0IiUhz_gU1dOL2ALnMjqCqUWzLKIzQ/exec', key=location.hash.slice(1), app=document.getElementById('app'), S=null, view='home', Q=[], sending=false, offline=false, form, file=null, tapKey='';
+var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'], TYPES=['Groceries','Alcohol','Household'];
+
+/* Small helpers */
+function get(k,d){try{var v=localStorage.getItem('hl.'+k);return v?JSON.parse(v):d}catch(e){return d}}
+function put(k,v){try{localStorage.setItem('hl.'+k,JSON.stringify(v))}catch(e){}}
+function el(tag,at){var n=document.createElement(tag),i;for(i in at||{}){if(i==='text')n.textContent=at[i];else if(i.slice(0,2)==='on')n[i]=at[i];else if(at[i]===true)n.setAttribute(i,'');else if(at[i]!==false&&at[i]!=null)n.setAttribute(i,at[i])}for(i=2;i<arguments.length;i++)if(arguments[i])n.append(arguments[i]);return n}
+function money(n){return(n<0?'\u2212':'')+'$'+Math.abs(n).toLocaleString('en-AU',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function iso(d){return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function today(n){var d=new Date();d.setDate(d.getDate()+(n||0));return iso(d)}
+function date(s){var p=s.split('-');return new Date(+p[0],p[1]-1,+p[2],12)}
+function nice(s){return s===today()?'Today':s===today(-1)?'Yesterday':date(s).toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})}
+function month(s){return MONTHS[+s.slice(5,7)-1]}
+function days(a,b){return Math.round((date(a)-date(b))/864e5)}
+function uid(){var a=new Uint8Array(12);crypto.getRandomValues(a);return 'n-'+Array.from(a,function(b){return('0'+b.toString(16)).slice(-2)}).join('')}
+function sha(s){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(function(b){return Array.from(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')})}
+var tt;function toast(s){var t=document.getElementById('toast');t.textContent=s;t.hidden=false;clearTimeout(tt);tt=setTimeout(function(){t.hidden=true},4000)}
+function match(s){if(!S||new RegExp(S.notShared,'i').test(s))return null;for(var i=0;i<S.shops.length;i++)if(new RegExp(S.shops[i][2],'i').test(s))return S.shops[i];return null}
+
+/* Talking to the ledger. Anything added waits in Q until it is confirmed, so nothing is lost without signal. */
+function call(fn,arg){
+  return fetch(API,{method:'POST',credentials:'omit',body:JSON.stringify({key:key,fn:fn,arg:arg})}).then(function(r){return r.json()}).then(function(r){
+    if(!r.ok){var e=new Error(r.error);e.known=r.error;throw e}
+    return r.data;
+  });
+}
+function took(s){S=s;offline=false;put('state',s)}
+function load(){return call('state').then(function(s){took(s);draw();flush()}).catch(function(e){
+  if(e.known==='key'){message('This link isn\u2019t right. Check you have the full link.');return}
+  offline=true;if(S)draw();else message('Couldn\u2019t reach the ledger. Check the internet connection.',true);
+})}
+function flush(){
+  if(sending||!Q.length)return Promise.resolve();
+  var batch=Q.filter(function(x){return x.fn==='add'}).slice(0,200),bill=Q.filter(function(x){return x.fn==='bill'})[0],job;
+  sending=true;
+  if(batch.length)job=call('add',batch.map(function(x){return x.item})).then(function(r){
+    var bad=0;Q=Q.filter(function(x){var a=x.fn==='add'&&batch.indexOf(x)>=0;if(a&&r.results[x.item.id]!=='added')bad++;return!a});took(r.state);
+    if(bad)toast(bad+(bad===1?' item wasn\u2019t':' items weren\u2019t')+' added. That month may already be agreed.');
+  });
+  else job=call('bill',bill.item).then(function(r){Q=Q.filter(function(x){return x!==bill});took(r.state);if(r.result!=='added')toast('That bill couldn\u2019t be added.')});
+  return job.then(function(){sending=false;put('queue',Q);draw();return flush()},function(e){sending=false;if(e.known!=='key')offline=true;draw()});
+}
+function send(fn,items){items.forEach(function(x){Q.push({fn:fn,item:x})});put('queue',Q);draw();return flush()}
+
+function message(s,again){app.replaceChildren(el('p',{text:s,style:'margin-top:35vh;text-align:center'}),again?el('button',{class:'main',text:'Try again',onclick:function(){location.reload()}}):'')}
+function go(v){view=v;draw();scrollTo(0,0)}
+function back(title){return el('div',{},el('button',{class:'link',text:'\u2039 Back',onclick:function(){file=null;go('home')}}),el('h1',{text:title}))}
+/* Redraws keep the half-typed form, because it lives in `form`, and put the cursor back where it was. */
+function draw(){
+  if(!S)return;
+  var a=document.activeElement,id=a&&a.id,pos=null;try{pos=a.selectionStart}catch(e){}
+  app.replaceChildren.apply(app,({home:home,bill:bill,file:catchUp,tap:tapSetup}[view])().filter(Boolean));
+  if(id){var n=document.getElementById(id);if(n){n.focus({preventScroll:true});try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}
+}
+function fresh(){return{amount:'',shop:'',other:'',type:'',date:today(),pick:false,id:uid()}}
+function chips(list,on,pick,cls,label){var d=el('div',{class:cls||'chips',role:'group','aria-label':label});list.forEach(function(x){d.append(el('button',{type:'button',text:x,'aria-pressed':String(x===on),onclick:function(){pick(x);draw()}}))});return d}
+function when(f){
+  var now=f.pick?'Other day':f.date===today()?'Today':f.date===today(-1)?'Yesterday':'Other day';
+  return[el('p',{class:'lab',text:'When'}),chips(['Today','Yesterday','Other day'],now,function(x){f.pick=x==='Other day';if(!f.pick)f.date=x==='Today'?today():today(-1)},'chips seg','When'),
+    now==='Other day'?el('input',{type:'date',id:'date','aria-label':'Date',style:'margin-top:8px',value:f.date,max:today(),onchange:function(){if(this.value){f.date=this.value;f.pick=true;draw()}}}):null];
+}
+function amount(f){return el('div',{class:'money'},el('b',{text:'$','aria-hidden':'true'}),el('input',{id:'amount',inputmode:'decimal',autocomplete:'off','aria-label':'Amount',placeholder:'0.00',value:f.amount,oninput:function(){f.amount=this.value;var b=document.getElementById('save');b.disabled=!f.ready()}}))}
+function num(s){s=String(s).replace(/[$,\s]/g,'');return/^\d+(\.\d{1,2})?$|^\.\d{1,2}$/.test(s)?Math.round(parseFloat(s)*100)/100:0}
+
+function home(){
+  var b=S.balance,f=form,out=[],t=b.total;
+  out.push(el('div',{},el('h1',{text:Math.abs(t)<.005?'All square':t>0?S.other+' owes you '+money(t):'You owe '+S.other+' '+money(-t)}),
+    el('p',{class:'soft',text:Math.abs(b.open)<.005?'Everything is agreed.':'Shopping you haven\u2019t both agreed yet: '+(b.open>0?S.other+' owes you ':'you owe '+S.other+' ')+money(Math.abs(b.open))}),
+    offline||Q.length?el('p',{class:'bad soft',text:Q.length?Q.length+(Q.length===1?' entry is':' entries are')+' waiting to send.'+(offline?' They\u2019ll go when you\u2019re back online.':''):'Offline. Showing the last figures.'}):null));
+
+  f.ready=function(){return num(f.amount)>0&&(f.shop&&f.shop!=='Other'||f.shop==='Other'&&f.other.trim())&&f.type};
+  var add=el('section',{'aria-label':'Add shopping'},el('h2',{text:'Add shopping'}),amount(f),el('p',{class:'lab',text:'Shop'}),
+    chips(S.chips.concat('Other'),f.shop,function(x){f.shop=x;var m=match(x);f.type=m?m[1]:f.type&&x==='Other'?f.type:''},'chips','Shop'),
+    f.shop==='Other'?el('input',{id:'other','aria-label':'Shop name',placeholder:'Shop name',maxlength:60,style:'margin-top:8px',value:f.other,oninput:function(){f.other=this.value;var m=match(this.value);if(m&&m[1]!==f.type){f.type=m[1];draw()}else document.getElementById('save').disabled=!f.ready()}}):null,
+    f.shop?el('p',{class:'lab',text:'Type'}):null,f.shop?chips(TYPES,f.type,function(x){f.type=x},'chips seg','Type'):null);
+  when(f).forEach(function(x){x&&add.append(x)});
+  add.append(el('button',{class:'main',id:'save',style:'margin-top:16px',text:'Save',disabled:!f.ready(),onclick:function(){
+    if(!f.ready())return;var shop=f.shop==='Other'?f.other.trim():f.shop,n=num(f.amount);
+    if(closed(f.date)){toast(month(f.date)+' is already agreed, so it can\u2019t be added there.');return}
+    form=fresh();toast('Saved '+shop+' '+money(n));send('add',[{id:f.id,date:f.date,shop:shop,type:f.type,amount:n,source:'Phone'}]);
+  }}));
+  out.push(add);
+
+  var ready=S.months.filter(function(m){return m.month<today().slice(0,7)});
+  if(ready.length){var ms=el('section',{},el('h2',{text:'Months to agree'}));ready.forEach(function(m){
+    ms.append(el('div',{class:'row'},el('div',{},month(m.month),el('small',{text:(Math.abs(m.owed)<.005?'Even':m.owed>0?S.other+' owes you '+money(m.owed):'You owe '+S.other+' '+money(-m.owed))+'. You spent '+money(m.mine)+', '+S.other+' '+money(m.theirs)+'.'}),
+      m.ready?null:el('small',{text:S.other+' hasn\u2019t checked this one yet.'})),
+      m.ready?el('button',{text:'Agree',onclick:function(){agree(m)}}):null))});out.push(ms)}
+
+  var mine=Q.filter(function(x){return x.fn==='add'}).map(function(x){return Object.assign({wait:true},x.item)}).concat(S.items).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}).slice(0,12);
+  var rec=el('section',{},el('h2',{text:'Your recent shopping'}));
+  if(!mine.length)rec.append(el('p',{class:'soft',text:'Nothing added here yet.'+(S.oldEnd?' The old ledger has yours up to '+date(S.oldEnd).toLocaleDateString('en-AU',{day:'numeric',month:'long'})+'.':'')}));
+  mine.forEach(function(x){rec.append(el('div',{class:'row'},el('div',{},x.shop,el('small',{text:nice(x.date)+' \u00b7 '+x.type+(x.wait?' \u00b7 Waiting to send':x.source==='Phone'?'':' \u00b7 '+x.source)})),el('span',{class:'n',text:money(x.amount)}),
+    el('button',{class:'link',text:'Undo','aria-label':'Undo '+x.shop+' '+money(x.amount),onclick:function(){undo(x)}})))});
+  out.push(rec);
+
+  function big(t,s,v){return el('button',{onclick:function(){go(v)}},t,el('small',{text:s}))}
+  out.push(el('section',{class:'more','aria-label':'More'},big('Catch up from ANZ','Pick a file and tick what\u2019s shared','file'),big('Add a bill','Power, gas, internet or water','bill'),big('Log Apple Pay by itself','Set up once on this iPhone','tap')));
+  return out;
+}
+function closed(d){var m=d.slice(0,7);return m<today().slice(0,7)&&!S.months.some(function(x){return x.month===m})}
+function undo(x){
+  if(x.wait&&!sending){Q=Q.filter(function(q){return q.item.id!==x.id});put('queue',Q);draw();toast('Removed');return}
+  if(!confirm('Remove '+x.shop+' '+money(x.amount)+'?'))return;
+  call('undo',x.id).then(function(r){took(r.state);draw();toast(r.result==='closed'?'That month is already agreed, so it can\u2019t be removed.':'Removed')}).catch(function(){toast('Couldn\u2019t remove it. Try again when you\u2019re online.')});
+}
+function agree(m){
+  if(!confirm('Agree '+month(m.month)+'? '+(m.owed>=0?S.other+' owes you ':'You owe '+S.other+' ')+money(Math.abs(m.owed))+'. Nothing more can be added to it here.'))return;
+  call('agree',{month:m.month,owed:m.owed}).then(function(r){took(r.state);draw();toast(r.result==='agreed'?month(m.month)+' agreed':r.result==='changed'?'The figure just changed. Check it and try again.':'That month can\u2019t be agreed yet.')}).catch(function(){toast('Couldn\u2019t save that. Try again when you\u2019re online.')});
+}
+
+function bill(){
+  var f=bill.f||(bill.f=Object.assign(fresh(),{bill:'',provider:''}));
+  f.ready=function(){return num(f.amount)>0&&(f.bill&&f.bill!=='Other'||f.other.trim())};
+  var s=el('section',{},amount(f),el('p',{class:'lab',text:'Bill'}),chips(S.billTypes.map(function(b){return b[0]}),f.bill,function(x){f.bill=x;f.provider=S.billTypes.filter(function(b){return b[0]===x})[0][1]},'chips','Bill'),
+    f.bill==='Other'?el('input',{id:'other','aria-label':'Bill name',placeholder:'What is it for?',maxlength:40,style:'margin-top:8px',value:f.other,oninput:function(){f.other=this.value;document.getElementById('save').disabled=!f.ready()}}):null,
+    f.bill?el('label',{for:'prov',text:'Company'}):null,f.bill?el('input',{id:'prov',value:f.provider,maxlength:40,oninput:function(){f.provider=this.value}}):null);
+  when(f).forEach(function(x){x&&s.append(x)});
+  s.append(el('button',{class:'main',id:'save',style:'margin-top:16px',text:'Save',disabled:!f.ready(),onclick:function(){
+    if(!f.ready())return;var name=f.bill==='Other'?f.other.trim():f.bill,n=num(f.amount);bill.f=null;view='home';toast('Saved '+name+' '+money(n));
+    send('bill',[{id:f.id,date:f.date,bill:name,provider:f.provider.trim(),amount:n}]);scrollTo(0,0);
+  }}));
+  var u=el('section',{},el('h2',{text:'Waiting for '+S.other+'\u2019s share'}));
+  if(!S.bills.length)u.append(el('p',{class:'soft',text:'Nothing owing.'}));
+  S.bills.forEach(function(b){u.append(el('div',{class:'row'},el('div',{},b.bill,el('small',{text:(b.date?nice(b.date):'')+(b.total!=null?' \u00b7 '+money(b.total)+' in total':'')})),el('span',{class:'n',text:money(b.share)}),
+    b.id?el('button',{class:'link',text:'Undo','aria-label':'Undo '+b.bill,onclick:function(){undo({id:b.id,shop:b.bill,amount:b.total})}}):null))});
+  return[back('Add a bill'),el('p',{class:'soft',text:'For bills you\u2019ve paid. They\u2019re split in half.'}),s,u];
+}
+
+/* ANZ file. It is read on this device, and only ticked rows are sent. */
+function csv(t){var rows=[],r=[],c='',q=false,i,x;t=t.replace(/^\uFEFF/,'');for(i=0;i<t.length;i++){x=t[i];if(q){if(x==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=x}else if(x==='"')q=true;else if(x===','){r.push(c);c=''}else if(x==='\n'||x==='\r'){if(c||r.length){r.push(c);rows.push(r)}r=[];c=''}else c+=x}if(c||r.length){r.push(c);rows.push(r)}return rows}
+function when2(s){s=s.trim();var m=/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{2,4})$/.exec(s),d;if(m)d=[m[3].length===2?'20'+m[3]:m[3],m[2],m[1]];else if((m=/^(\d{4})-(\d\d)-(\d\d)/.exec(s)))d=[m[1],m[2],m[3]];else if((m=/^(\d{1,2}) ([A-Za-z]{3})[a-z]* (\d{4})$/.exec(s))){var k=MONTHS.findIndex(function(x){return x.slice(0,3).toLowerCase()===m[2].toLowerCase()});if(k<0)return'';d=[m[3],String(k+1),m[1]]}else return'';
+  if(+d[1]<1||+d[1]>12||+d[2]<1||+d[2]>31)return'';return d[0]+'-'+('0'+d[1]).slice(-2)+'-'+('0'+d[2]).slice(-2)}
+function tidy(s){return s.replace(/\s+/g,' ').replace(/^(visa debit purchase|visa debit|debit card purchase|eftpos|purchase|pos)( card \d+)?( authorisation)?\s*/i,'').replace(/^card \d+\s*/i,'').trim().toLowerCase().replace(/\b[a-z]/g,function(c){return c.toUpperCase()}).slice(0,60)}
+function read(text){
+  var seen={},jobs=[];
+  csv(text).forEach(function(r){
+    var d='',n=null,desc='';
+    r.forEach(function(c){c=c.trim();var w=!d&&when2(c),v=c.replace(/[$,\s]/g,'');if(w)d=w;else if(n===null&&/^[+-]?\d+(\.\d+)?$/.test(v)&&/[.\-]/.test(v))n=parseFloat(v);else if(/[a-z]{2}/i.test(c)&&c.length>desc.length)desc=c});
+    if(!d||n===null||!desc||!n)return;
+    var m=match(desc),k=d+'|'+n+'|'+desc.replace(/\s+/g,' ');seen[k]=(seen[k]||0)+1;
+    if(n>0&&!m)return; /* money coming in, unless it is a refund from a shared shop */
+    jobs.push(sha(k+'|'+seen[k]).then(function(h){return{id:'anz-'+h.slice(0,24),date:d,amount:Math.round(-n*100)/100,desc:tidy(desc),shop:m?m[0]:tidy(desc),type:m?m[1]:'',known:!!m}}));
+  });
+  return Promise.all(jobs).then(function(list){
+    var have=S.items.concat(Q.map(function(q){return q.item})),ids={},used={};have.forEach(function(x){ids[x.id]=1});
+    list.sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}).forEach(function(x){
+      x.note='';
+      if(ids[x.id])x.note='Already in';
+      else if(closed(x.date))x.note=month(x.date)+' is already agreed',x.block=true;
+      else if(S.oldEnd&&x.date<=S.oldEnd)x.note='Probably in the old ledger already';
+      else{var t=have.filter(function(h){return!used[h.id]&&h.amount===x.amount&&(h.source!=='ANZ file')&&days(x.date,h.date)>=-1&&days(x.date,h.date)<=5&&(match(h.shop)||[h.shop])[0]===(match(x.shop)||[x.shop])[0]})[0];if(t){used[t.id]=1;x.note='Looks like the one you added '+nice(t.date).toLowerCase()}
+        else if(S.oldEnd&&days(x.date,S.oldEnd)<=3)x.note='Check this isn\u2019t in the old ledger'}
+      x.block=x.block||!!ids[x.id];x.on=x.known&&!x.note;
+    });
+    return list;
+  });
+}
+function catchUp(){
+  var out=[back('Catch up from ANZ')];
+  if(!file){
+    var s=el('section',{},el('h2',{text:'1. Get the file'}),el('ol',{},el('li',{text:'On a computer, log in to ANZ Internet Banking and open the account you shop with.'}),el('li',{text:'Choose Download, set the dates'+(S.oldEnd?' from '+date(S.oldEnd).toLocaleDateString('en-AU',{day:'numeric',month:'long'}):'')+', and pick CSV (the Excel option).'}),el('li',{text:'Open this page there with the same link, or send the file to your phone.'})),
+      el('h2',{text:'2. Choose it'}),el('input',{type:'file',id:'pick','aria-label':'ANZ file',accept:'.csv,text/csv,text/plain,text/comma-separated-values,application/vnd.ms-excel',onchange:function(){
+        var f=this.files[0];if(!f)return;f.text().then(read).then(function(l){if(!l.length){toast('No purchases found. Check it\u2019s the CSV file from ANZ.');return}file=l;file.more=false;draw()}).catch(function(){toast('Couldn\u2019t read that file.')})}}),
+      el('p',{class:'soft',style:'margin-top:12px',text:'The file is read on this device. Only the purchases you tick are sent.'}));
+    out.push(s);return out;
+  }
+  function line(x){
+    var c=el('input',{type:'checkbox',id:x.id,checked:x.on,disabled:x.block||!x.type,'aria-label':x.shop+' '+money(x.amount)+' '+nice(x.date),onchange:function(){x.on=this.checked;draw()}});c.checked=x.on;
+    var d=el('div',{},el('label',{for:x.id,style:'margin:0;font-weight:400;font-size:17px;overflow-wrap:anywhere',text:x.shop}),el('small',{text:nice(x.date)+(x.type&&x.known?' \u00b7 '+x.type:'')+(x.note?' \u00b7 '+x.note:'')}));
+    if(!x.known&&!x.block){var sel=el('select',{id:'s'+x.id,'aria-label':'Type for '+x.shop,style:'margin-top:6px;min-height:44px',onchange:function(){x.type=this.value;x.on=!!x.type;draw()}},el('option',{value:'',text:'Not shared'}));TYPES.forEach(function(t){sel.append(el('option',{value:t,text:t}))});sel.value=x.type;d.append(sel)}
+    return el('div',{class:'row'},x.known||x.block?c:null,d,el('span',{class:'n',text:money(x.amount)}));
+  }
+  var known=file.filter(function(x){return x.known}),rest=file.filter(function(x){return!x.known}),on=file.filter(function(x){return x.on&&x.type&&!x.block}),a=el('section',{},el('h2',{text:'Shared shops'}));
+  if(!known.length)a.append(el('p',{class:'soft',text:'None found in this file.'}));known.forEach(function(x){a.append(line(x))});out.push(a);
+  if(rest.length){var b=el('section',{},el('h2',{text:'Everything else'}),el('p',{class:'soft',text:'Only you can see these. Pick a type for any that are shared.'}));
+    if(file.more)rest.forEach(function(x){b.append(line(x))});else b.append(el('button',{text:'Show '+rest.length+(rest.length===1?' purchase':' purchases'),onclick:function(){file.more=true;draw()}}));out.push(b)}
+  out.push(el('section',{},el('button',{class:'main',id:'save',disabled:!on.length,text:on.length?'Add '+on.length+(on.length===1?' purchase':' purchases')+', '+money(on.reduce(function(t,x){return t+x.amount},0)):'Nothing ticked',onclick:function(){
+    file=null;view='home';toast('Saved '+on.length+(on.length===1?' purchase':' purchases'));send('add',on.map(function(x){return{id:x.id,date:x.date,shop:x.shop,type:x.type,amount:x.amount,source:'ANZ file'}}));scrollTo(0,0)}})));
+  return out;
+}
+
+function copyRow(v,label){return el('div',{class:'copy'},el('code',{text:v}),el('button',{text:'Copy','aria-label':'Copy '+label,onclick:function(){navigator.clipboard.writeText(v).then(function(){toast('Copied')},function(){toast('Press and hold the text to copy it')})}}))}
+function tapSetup(){
+  function li(t){var n=el('li',{text:t});for(var i=1;i<arguments.length;i++)n.append(arguments[i]);return n}
+  return[back('Log Apple Pay by itself'),el('p',{class:'soft',text:'After this, paying with Apple Pay at a shared shop adds it here. It takes about five minutes and needs iOS 17 or later.'}),
+    el('section',{},el('ol',{},
+      li('Open the Shortcuts app, tap Automation, then +.'),
+      li('Choose Transaction. On newer iPhones it\u2019s called Wallet.'),
+      li('Leave only your ANZ card ticked. Choose Run Immediately, then Next.'),
+      li('Tap New Blank Automation, search for Get Contents of URL and add it. Paste this as the URL:',copyRow(API,'the address')),
+      li('Tap the arrow beside it. Set Method to POST and Request Body to JSON.'),
+      li('Add a Text field called key, with this as its value:',copyRow(tapKey,'the key')),
+      li('Add a Text field called shop. For its value choose Shortcut Input, tap it and pick Merchant.'),
+      li('Add a Text field called amount. For its value choose Shortcut Input, tap it and pick Amount.'),
+      li('Tap Done. Your next shop should show up under your recent shopping.'))),
+    el('section',{},el('h2',{text:'What gets sent'}),el('p',{text:'Your phone sends the shop and amount of every Apple Pay payment on that card. Shared shops are added. Everything else is dropped straight away and isn\u2019t saved.'}),
+      el('p',{text:'Paying with no signal won\u2019t be logged, and neither will your physical card. Add those by hand, or use the ANZ file.'}),el('p',{style:'margin:0',text:'To stop it, delete the automation in Shortcuts.'}))];
+}
+
+addEventListener('hashchange',function(){location.reload()});
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+if(!key){message('Open this page with the full link you were given.');return}
+form=fresh();
+sha(key).then(function(h){
+  if(get('who','')!==h){put('state',null);put('queue',[]);put('who',h)}
+  S=get('state',null);Q=get('queue',[]);if(S)draw();
+  return sha(key+':tap');
+}).then(function(h){tapKey=h.slice(0,40);return load()});
+addEventListener('online',function(){load()});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&S)load()});
+})();
+</script>
+</body>
+</html>
