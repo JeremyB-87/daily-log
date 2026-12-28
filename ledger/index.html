@@ -86,7 +86,7 @@ function flush(){
   sending=true;
   if(batch.length)job=call('add',batch.map(function(x){return x.item})).then(function(r){
     var bad=0;Q=Q.filter(function(x){var a=x.fn==='add'&&batch.indexOf(x)>=0;if(a&&r.results[x.item.id]!=='added')bad++;return!a});took(r.state);
-    if(bad)toast(bad+(bad===1?' item wasn\u2019t':' items weren\u2019t')+' added. That month may already be agreed.');
+    if(bad)toast(bad+(bad===1?' item wasn\u2019t':' items weren\u2019t')+' added. That month may already be finished.');
   });
   else job=call('bill',bill.item).then(function(r){Q=Q.filter(function(x){return x!==bill});took(r.state);if(r.result!=='added')toast('That bill couldn\u2019t be added.')});
   return job.then(function(){sending=false;put('queue',Q);draw();return flush()},function(e){sending=false;if(e.known!=='key')offline=true;draw()});
@@ -117,7 +117,7 @@ function home(){
   var b=S.balance,f=form,out=[],t=b.total;
   out.push(el('div',{},el('h1',{text:Math.abs(t)<.005?'All square':t>0?S.other+' owes you '+money(t):'You owe '+S.other+' '+money(-t)}),
     b.bills||Math.abs(b.groceries)>=.005?el('p',{class:'soft',text:'Made up of bills '+money(b.bills)+', shopping '+money(b.groceries)+(b.rent?', overdue rent '+money(b.rent):'')+'.'}):null,
-    el('p',{class:'soft',text:Math.abs(b.open)<.005?'Everything is agreed.':'Shopping you haven\u2019t both agreed yet: '+(b.open>0?S.other+' owes you ':'you owe '+S.other+' ')+money(Math.abs(b.open))}),
+    el('p',{class:'soft',text:Math.abs(b.open)<.005?'Every month is finished.':'Months not finished yet: '+(b.open>0?S.other+' owes you ':'you owe '+S.other+' ')+money(Math.abs(b.open))}),
     offline||Q.length?el('p',{class:'bad soft',text:Q.length?Q.length+(Q.length===1?' entry is':' entries are')+' waiting to send.'+(offline?' They\u2019ll go when you\u2019re back online.':''):'Offline. Showing the last figures.'}):null));
 
   f.ready=function(){return num(f.amount)>0&&(f.shop&&f.shop!=='Other'||f.shop==='Other'&&f.other.trim())&&f.type};
@@ -128,17 +128,17 @@ function home(){
   when(f).forEach(function(x){x&&add.append(x)});
   add.append(el('button',{class:'main',id:'save',style:'margin-top:16px',text:'Save',disabled:!f.ready(),onclick:function(){
     if(!f.ready())return;var shop=f.shop==='Other'?f.other.trim():f.shop,n=num(f.amount);
-    if(closed(f.date)){toast(month(f.date)+' is already agreed, so it can\u2019t be added there.');return}
+    if(closed(f.date)){toast(month(f.date)+' is finished. Open it and tap \u201cI have more to add\u201d first.');return}
     form=fresh();toast('Saved '+shop+' '+money(n));send('add',[{id:f.id,date:f.date,shop:shop,type:f.type,amount:n,source:'Phone'}]);
   }}));
   out.push(add);
 
   var ended=S.months.filter(function(m){return m.month<today().slice(0,7)}),past=S.past||[];
   if(ended.length||past.length){var ms=el('section',{},el('h2',{text:'Months'}));
-    if(!ended.length)ms.append(el('p',{class:'soft',text:'Nothing waiting to be agreed.'}));
-    ended.forEach(function(m){ms.append(el('div',{class:'row'},el('div',{},month(m.month),el('small',{text:owes(m.owed)+'. '+(m.ready?'Ready for you to check.':S.other+' hasn\u2019t checked this one yet.')})),el('button',{text:'Check','aria-label':'Check '+month(m.month),onclick:function(){open(m.month)}})))});
-    if(past.length&&!home.past)ms.append(el('button',{class:'link',text:'See agreed months',onclick:function(){home.past=true;draw()}}));
-    if(home.past)past.forEach(function(m){ms.append(el('div',{class:'row'},el('div',{},month(m.month),el('small',{text:'Agreed. '+came(m.owed)})),el('button',{class:'link',text:'View','aria-label':'View '+month(m.month),onclick:function(){open(m.month)}})))});
+    if(!ended.length)ms.append(el('p',{class:'soft',text:'Nothing waiting on you.'}));
+    ended.forEach(function(m){ms.append(el('div',{class:'row'},el('div',{},month(m.month),el('small',{text:owes(m.owed)+' so far. '+where(m)})),el('button',{text:'Open','aria-label':'Open '+month(m.month),onclick:function(){open(m.month)}})))});
+    if(past.length&&!home.past)ms.append(el('button',{class:'link',text:'See finished months',onclick:function(){home.past=true;draw()}}));
+    if(home.past)past.forEach(function(m){ms.append(el('div',{class:'row'},el('div',{},month(m.month),el('small',{text:'Finished. '+came(m.owed)})),el('button',{class:'link',text:'View','aria-label':'View '+month(m.month),onclick:function(){open(m.month)}})))});
     out.push(ms)}
 
   var mine=Q.filter(function(x){return x.fn==='add'}).map(function(x){return Object.assign({wait:true},x.item)}).concat(S.items).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}).slice(0,12);
@@ -153,12 +153,13 @@ function home(){
   return out;
 }
 function owes(n){return Math.abs(n)<.005?'Even':n>0?S.other+' owes you '+money(n):'You owe '+S.other+' '+money(-n)}
+function where(m){return m.mineIn?'Yours is all in. Waiting for '+S.other+'\u2019s.':m.theirsIn?S.other+'\u2019s is all in. Add anything you\u2019re missing.':S.other+'\u2019s isn\u2019t all in yet either.'}
 function came(n){return Math.abs(n)<.005?'It came out even.':'It came to '+money(Math.abs(n))+' for '+(n>0?'you.':S.other+'.')}
 var M=null;
 function open(m){M=null;go('month');call('month',m).then(function(r){M=r;draw()}).catch(function(){toast('Couldn\u2019t load that month. Try again when you\u2019re online.');go('home')})}
 function monthView(){
   if(!M)return[back('Month'),el('p',{class:'soft',text:'Loading'})];
-  var out=[back(month(M.month)+' '+M.month.slice(0,4)),el('p',{text:M.agreed?'Agreed. '+came(M.owed):owes(M.owed)+'.',style:'font-weight:600'}),
+  var out=[back(month(M.month)+' '+M.month.slice(0,4)),el('p',{text:M.finished?'Finished. '+came(M.owed):owes(M.owed)+' so far.',style:'font-weight:600'}),
     el('p',{class:'soft',text:'You cover '+Math.round(M.split*100)+'% of groceries, '+Math.round(M.alcohol*100)+'% of alcohol and '+Math.round(M.halves*100)+'% of household items.'})];
   [[false,S.other+'\u2019s shopping',M.theirs],[true,'Your shopping',M.mine]].forEach(function(g){
     var list=M.items.filter(function(x){return x.mine===g[0]}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}),s=el('section',{},el('h2',{text:g[1]+', '+money(g[2])}));
@@ -166,18 +167,24 @@ function monthView(){
     list.forEach(function(x){s.append(el('div',{class:'row'},el('div',{},x.shop||'From the old ledger',el('small',{text:nice(x.date)+' \u00b7 '+x.type})),el('span',{class:'n',text:money(x.amount)})))});
     out.push(s);
   });
-  if(!M.agreed&&M.month<today().slice(0,7))out.push(el('section',{},M.ready?el('button',{class:'main',text:'Agree '+month(M.month),onclick:function(){agree(M)}}):el('p',{style:'margin:0',text:'You can agree this once '+S.other+' has checked it. If something\u2019s missing, add it from the main page.'})));
+  if(M.month<today().slice(0,7)&&M.month>=S.first){
+    var end=el('section',{},el('p',{text:M.finished?'You\u2019ve both added everything.':where(M)}));
+    if(!M.mineIn)end.append(el('button',{class:'main',text:'I\u2019ve added everything for '+month(M.month),onclick:function(){done(M,true)}}));
+    else end.append(el('button',{text:'I have more to add',onclick:function(){done(M,false)}}));
+    out.push(end)}
   return out;
 }
 function closed(d){var m=d.slice(0,7);return m<today().slice(0,7)&&!S.months.some(function(x){return x.month===m})}
 function undo(x){
   if(x.wait&&!sending){Q=Q.filter(function(q){return q.item.id!==x.id});put('queue',Q);draw();toast('Removed');return}
   if(!confirm('Remove '+x.shop+' '+money(x.amount)+'?'))return;
-  call('undo',x.id).then(function(r){took(r.state);draw();toast(r.result==='closed'?'That month is already agreed, so it can\u2019t be removed.':'Removed')}).catch(function(){toast('Couldn\u2019t remove it. Try again when you\u2019re online.')});
+  call('undo',x.id).then(function(r){took(r.state);draw();toast(r.result==='closed'?'That month is finished. Open it and tap \u201cI have more to add\u201d first.':'Removed')}).catch(function(){toast('Couldn\u2019t remove it. Try again when you\u2019re online.')});
 }
-function agree(m){
-  if(!confirm('Agree '+month(m.month)+'? '+(m.owed>=0?S.other+' owes you ':'You owe '+S.other+' ')+money(Math.abs(m.owed))+'. Nothing more can be added to it here.'))return;
-  call('agree',{month:m.month,owed:m.owed}).then(function(r){took(r.state);if(r.result==='changed'){open(m.month)}else go('home');toast(r.result==='agreed'?month(m.month)+' agreed':r.result==='changed'?'Something was just added. Check it again.':'That month can\u2019t be agreed yet.')}).catch(function(){toast('Couldn\u2019t save that. Try again when you\u2019re online.')});
+function done(m,yes){
+  call('done',{month:m.month,done:yes}).then(function(r){took(r.state);
+    if(yes){go('home');toast(r.result==='finished'?month(m.month)+' is finished':r.result==='waiting'?'Thanks. Waiting for '+S.other+'\u2019s.':'That couldn\u2019t be saved.')}
+    else{go('home');toast(month(m.month)+' is open again. Add what\u2019s missing.')}
+  }).catch(function(){toast('Couldn\u2019t save that. Try again when you\u2019re online.')});
 }
 
 function bill(){
@@ -218,7 +225,7 @@ function read(text){
     list.sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}).forEach(function(x){
       x.note='';
       if(ids[x.id])x.note='Already in';
-      else if(closed(x.date))x.note=month(x.date)+' is already agreed',x.block=true;
+      else if(closed(x.date))x.note=month(x.date)+' is finished',x.block=true;
       else if(S.oldEnd&&x.date<=S.oldEnd)x.note='Probably in the old ledger already';
       else{var t=have.filter(function(h){return!used[h.id]&&h.amount===x.amount&&(h.source!=='ANZ file')&&days(x.date,h.date)>=-1&&days(x.date,h.date)<=5&&(match(h.shop)||[h.shop])[0]===(match(x.shop)||[x.shop])[0]})[0];if(t){used[t.id]=1;x.note='Looks like the one you added '+nice(t.date).toLowerCase()}
         else if(S.oldEnd&&days(x.date,S.oldEnd)<=3)x.note='Check this isn\u2019t in the old ledger'}
