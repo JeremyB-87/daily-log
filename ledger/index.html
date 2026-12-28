@@ -100,7 +100,7 @@ function back(title){return el('div',{},el('button',{class:'link',text:'\u2039 B
 function draw(){
   if(!S)return;
   var a=document.activeElement,id=a&&a.id,pos=null;try{pos=a.selectionStart}catch(e){}
-  app.replaceChildren.apply(app,({home:home,bill:bill,file:catchUp}[view])().filter(Boolean));
+  app.replaceChildren.apply(app,({home:home,bill:bill,file:catchUp,month:monthView}[view])().filter(Boolean));
   if(id){var n=document.getElementById(id);if(n){n.focus({preventScroll:true});try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}
 }
 function fresh(){return{amount:'',shop:'',other:'',type:'',date:today(),pick:false,id:uid()}}
@@ -116,6 +116,7 @@ function num(s){s=String(s).replace(/[$,\s]/g,'');return/^\d+(\.\d{1,2})?$|^\.\d
 function home(){
   var b=S.balance,f=form,out=[],t=b.total;
   out.push(el('div',{},el('h1',{text:Math.abs(t)<.005?'All square':t>0?S.other+' owes you '+money(t):'You owe '+S.other+' '+money(-t)}),
+    b.bills||Math.abs(b.groceries)>=.005?el('p',{class:'soft',text:'Made up of bills '+money(b.bills)+', shopping '+money(b.groceries)+(b.rent?', overdue rent '+money(b.rent):'')+'.'}):null,
     el('p',{class:'soft',text:Math.abs(b.open)<.005?'Everything is agreed.':'Shopping you haven\u2019t both agreed yet: '+(b.open>0?S.other+' owes you ':'you owe '+S.other+' ')+money(Math.abs(b.open))}),
     offline||Q.length?el('p',{class:'bad soft',text:Q.length?Q.length+(Q.length===1?' entry is':' entries are')+' waiting to send.'+(offline?' They\u2019ll go when you\u2019re back online.':''):'Offline. Showing the last figures.'}):null));
 
@@ -132,11 +133,13 @@ function home(){
   }}));
   out.push(add);
 
-  var ready=S.months.filter(function(m){return m.month<today().slice(0,7)});
-  if(ready.length){var ms=el('section',{},el('h2',{text:'Months to agree'}));ready.forEach(function(m){
-    ms.append(el('div',{class:'row'},el('div',{},month(m.month),el('small',{text:(Math.abs(m.owed)<.005?'Even':m.owed>0?S.other+' owes you '+money(m.owed):'You owe '+S.other+' '+money(-m.owed))+'. You spent '+money(m.mine)+', '+S.other+' '+money(m.theirs)+'.'}),
-      m.ready?null:el('small',{text:S.other+' hasn\u2019t checked this one yet.'})),
-      m.ready?el('button',{text:'Agree',onclick:function(){agree(m)}}):null))});out.push(ms)}
+  var ended=S.months.filter(function(m){return m.month<today().slice(0,7)}),past=S.past||[];
+  if(ended.length||past.length){var ms=el('section',{},el('h2',{text:'Months'}));
+    if(!ended.length)ms.append(el('p',{class:'soft',text:'Nothing waiting to be agreed.'}));
+    ended.forEach(function(m){ms.append(el('div',{class:'row'},el('div',{},month(m.month),el('small',{text:owes(m.owed)+'. '+(m.ready?'Ready for you to check.':S.other+' hasn\u2019t checked this one yet.')})),el('button',{text:'Check','aria-label':'Check '+month(m.month),onclick:function(){open(m.month)}})))});
+    if(past.length&&!home.past)ms.append(el('button',{class:'link',text:'See agreed months',onclick:function(){home.past=true;draw()}}));
+    if(home.past)past.forEach(function(m){ms.append(el('div',{class:'row'},el('div',{},month(m.month),el('small',{text:'Agreed. '+came(m.owed)})),el('button',{class:'link',text:'View','aria-label':'View '+month(m.month),onclick:function(){open(m.month)}})))});
+    out.push(ms)}
 
   var mine=Q.filter(function(x){return x.fn==='add'}).map(function(x){return Object.assign({wait:true},x.item)}).concat(S.items).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}).slice(0,12);
   var rec=el('section',{},el('h2',{text:'Your recent shopping'}));
@@ -149,6 +152,23 @@ function home(){
   out.push(el('section',{class:'more','aria-label':'More'},big('Catch up from ANZ','Pick a file and tick what\u2019s shared','file'),big('Add a bill','Power, gas, internet or water','bill')));
   return out;
 }
+function owes(n){return Math.abs(n)<.005?'Even':n>0?S.other+' owes you '+money(n):'You owe '+S.other+' '+money(-n)}
+function came(n){return Math.abs(n)<.005?'It came out even.':'It came to '+money(Math.abs(n))+' for '+(n>0?'you.':S.other+'.')}
+var M=null;
+function open(m){M=null;go('month');call('month',m).then(function(r){M=r;draw()}).catch(function(){toast('Couldn\u2019t load that month. Try again when you\u2019re online.');go('home')})}
+function monthView(){
+  if(!M)return[back('Month'),el('p',{class:'soft',text:'Loading'})];
+  var out=[back(month(M.month)+' '+M.month.slice(0,4)),el('p',{text:M.agreed?'Agreed. '+came(M.owed):owes(M.owed)+'.',style:'font-weight:600'}),
+    el('p',{class:'soft',text:'You cover '+Math.round(M.split*100)+'% of groceries and alcohol, and '+Math.round(M.halves*100)+'% of household items.'})];
+  [[false,S.other+'\u2019s shopping',M.theirs],[true,'Your shopping',M.mine]].forEach(function(g){
+    var list=M.items.filter(function(x){return x.mine===g[0]}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}),s=el('section',{},el('h2',{text:g[1]+', '+money(g[2])}));
+    if(!list.length)s.append(el('p',{class:'soft',text:'Nothing yet.'}));
+    list.forEach(function(x){s.append(el('div',{class:'row'},el('div',{},x.shop||'From the old ledger',el('small',{text:nice(x.date)+' \u00b7 '+x.type})),el('span',{class:'n',text:money(x.amount)})))});
+    out.push(s);
+  });
+  if(!M.agreed&&M.month<today().slice(0,7))out.push(el('section',{},M.ready?el('button',{class:'main',text:'Agree '+month(M.month),onclick:function(){agree(M)}}):el('p',{style:'margin:0',text:'You can agree this once '+S.other+' has checked it. If something\u2019s missing, add it from the main page.'})));
+  return out;
+}
 function closed(d){var m=d.slice(0,7);return m<today().slice(0,7)&&!S.months.some(function(x){return x.month===m})}
 function undo(x){
   if(x.wait&&!sending){Q=Q.filter(function(q){return q.item.id!==x.id});put('queue',Q);draw();toast('Removed');return}
@@ -157,7 +177,7 @@ function undo(x){
 }
 function agree(m){
   if(!confirm('Agree '+month(m.month)+'? '+(m.owed>=0?S.other+' owes you ':'You owe '+S.other+' ')+money(Math.abs(m.owed))+'. Nothing more can be added to it here.'))return;
-  call('agree',{month:m.month,owed:m.owed}).then(function(r){took(r.state);draw();toast(r.result==='agreed'?month(m.month)+' agreed':r.result==='changed'?'The figure just changed. Check it and try again.':'That month can\u2019t be agreed yet.')}).catch(function(){toast('Couldn\u2019t save that. Try again when you\u2019re online.')});
+  call('agree',{month:m.month,owed:m.owed}).then(function(r){took(r.state);if(r.result==='changed'){open(m.month)}else go('home');toast(r.result==='agreed'?month(m.month)+' agreed':r.result==='changed'?'Something was just added. Check it again.':'That month can\u2019t be agreed yet.')}).catch(function(){toast('Couldn\u2019t save that. Try again when you\u2019re online.')});
 }
 
 function bill(){
