@@ -39,7 +39,6 @@ input,select{width:100%;min-height:48px;border:1px solid var(--line);border-radi
 .row input[type=checkbox]{width:26px;min-height:26px;height:26px;flex:none;accent-color:var(--main)}
 .more{display:grid;gap:10px}.more button{text-align:left;font-weight:600}.more small{display:block;font-weight:400;color:var(--soft)}
 ol{margin:0;padding-left:22px}li{margin:0 0 12px}
-.copy{display:flex;gap:8px;margin-top:6px}.copy code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--bg);border-radius:10px;padding:12px;font-size:13px}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));max-width:528px;margin:auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:14px 16px;text-align:center;font-weight:600}
 [hidden]{display:none!important}
 </style>
@@ -50,7 +49,7 @@ ol{margin:0;padding-left:22px}li{margin:0 0 12px}
 <script>
 (function(){
 'use strict';
-var API='https://script.google.com/macros/s/AKfycbySDCJzwctC9k3e5wdvIl94ULBtAxqU_DAAmuDu0IiUhz_gU1dOL2ALnMjqCqUWzLKIzQ/exec', key=location.hash.slice(1), app=document.getElementById('app'), S=null, view='home', Q=[], sending=false, offline=false, form, file=null, tapKey='';
+var API='https://script.google.com/macros/s/AKfycbySDCJzwctC9k3e5wdvIl94ULBtAxqU_DAAmuDu0IiUhz_gU1dOL2ALnMjqCqUWzLKIzQ/exec', key=location.hash.slice(1), app=document.getElementById('app'), S=null, view='home', Q=[], sending=false, offline=false, form, file=null;
 var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'], TYPES=['Groceries','Alcohol','Household'];
 
 /* Small helpers */
@@ -101,7 +100,7 @@ function back(title){return el('div',{},el('button',{class:'link',text:'\u2039 B
 function draw(){
   if(!S)return;
   var a=document.activeElement,id=a&&a.id,pos=null;try{pos=a.selectionStart}catch(e){}
-  app.replaceChildren.apply(app,({home:home,bill:bill,file:catchUp,tap:tapSetup}[view])().filter(Boolean));
+  app.replaceChildren.apply(app,({home:home,bill:bill,file:catchUp}[view])().filter(Boolean));
   if(id){var n=document.getElementById(id);if(n){n.focus({preventScroll:true});try{if(pos!=null)n.setSelectionRange(pos,pos)}catch(e){}}}
 }
 function fresh(){return{amount:'',shop:'',other:'',type:'',date:today(),pick:false,id:uid()}}
@@ -147,7 +146,7 @@ function home(){
   out.push(rec);
 
   function big(t,s,v){return el('button',{onclick:function(){go(v)}},t,el('small',{text:s}))}
-  out.push(el('section',{class:'more','aria-label':'More'},big('Catch up from ANZ','Pick a file and tick what\u2019s shared','file'),big('Add a bill','Power, gas, internet or water','bill'),big('Log Apple Pay by itself','Set up once on this iPhone','tap')));
+  out.push(el('section',{class:'more','aria-label':'More'},big('Catch up from ANZ','Pick a file and tick what\u2019s shared','file'),big('Add a bill','Power, gas, internet or water','bill')));
   return out;
 }
 function closed(d){var m=d.slice(0,7);return m<today().slice(0,7)&&!S.months.some(function(x){return x.month===m})}
@@ -232,24 +231,6 @@ function catchUp(){
   return out;
 }
 
-function copyRow(v,label){return el('div',{class:'copy'},el('code',{text:v}),el('button',{text:'Copy','aria-label':'Copy '+label,onclick:function(){navigator.clipboard.writeText(v).then(function(){toast('Copied')},function(){toast('Press and hold the text to copy it')})}}))}
-function tapSetup(){
-  function li(t){var n=el('li',{text:t});for(var i=1;i<arguments.length;i++)n.append(arguments[i]);return n}
-  return[back('Log Apple Pay by itself'),el('p',{class:'soft',text:'After this, paying with Apple Pay at a shared shop adds it here. It takes about five minutes and needs iOS 17 or later.'}),
-    el('section',{},el('ol',{},
-      li('Open the Shortcuts app, tap Automation, then +.'),
-      li('Choose Transaction. On newer iPhones it\u2019s called Wallet.'),
-      li('Leave only your ANZ card ticked. Choose Run Immediately, then Next.'),
-      li('Tap New Blank Automation, search for Get Contents of URL and add it. Paste this as the URL:',copyRow(API,'the address')),
-      li('Tap the arrow beside it. Set Method to POST and Request Body to JSON.'),
-      li('Add a Text field called key, with this as its value:',copyRow(tapKey,'the key')),
-      li('Add a Text field called shop. For its value choose Shortcut Input, tap it and pick Merchant.'),
-      li('Add a Text field called amount. For its value choose Shortcut Input, tap it and pick Amount.'),
-      li('Tap Done. Your next shop should show up under your recent shopping.'))),
-    el('section',{},el('h2',{text:'What gets sent'}),el('p',{text:'Your phone sends the shop and amount of every Apple Pay payment on that card. Shared shops are added. Everything else is dropped straight away and isn\u2019t saved.'}),
-      el('p',{text:'Paying with no signal won\u2019t be logged, and neither will your physical card. Add those by hand, or use the ANZ file.'}),el('p',{style:'margin:0',text:'To stop it, delete the automation in Shortcuts.'}))];
-}
-
 addEventListener('hashchange',function(){location.reload()});
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 if(!key){message('Open this page with the full link you were given.');return}
@@ -257,8 +238,8 @@ form=fresh();
 sha(key).then(function(h){
   if(get('who','')!==h){put('state',null);put('queue',[]);put('who',h)}
   S=get('state',null);Q=get('queue',[]);if(S)draw();
-  return sha(key+':tap');
-}).then(function(h){tapKey=h.slice(0,40);return load()});
+  return load();
+});
 addEventListener('online',function(){load()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&S)load()});
 })();
