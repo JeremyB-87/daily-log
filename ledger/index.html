@@ -133,9 +133,9 @@ function home(){
   }}));
   out.push(add);
 
-  var ended=S.months.filter(function(m){return m.month<today().slice(0,7)}),past=S.past||[];
+  var ended=S.months.slice().reverse(),past=S.past||[];
   if(ended.length||past.length){var ms=el('section',{},el('h2',{text:'Months'}));
-    if(!ended.length)ms.append(el('p',{class:'soft',text:'Nothing waiting on you.'}));
+    
     ended.forEach(function(m){ms.append(el('div',{class:'row'},el('div',{},month(m.month),el('small',{text:owes(m.owed)+' so far. '+where(m)})),el('button',{text:'Open','aria-label':'Open '+month(m.month),onclick:function(){open(m.month)}})))});
     if(past.length&&!home.past)ms.append(el('button',{class:'link',text:'See finished months',onclick:function(){home.past=true;draw()}}));
     if(home.past)past.forEach(function(m){ms.append(el('div',{class:'row'},el('div',{},month(m.month),el('small',{text:'Finished. '+came(m.owed)})),el('button',{class:'link',text:'View','aria-label':'View '+month(m.month),onclick:function(){open(m.month)}})))});
@@ -153,7 +153,7 @@ function home(){
   return out;
 }
 function owes(n){return Math.abs(n)<.005?'Even':n>0?S.other+' owes you '+money(n):'You owe '+S.other+' '+money(-n)}
-function where(m){return m.mineIn?'Yours is all in. Waiting for '+S.other+'\u2019s.':m.theirsIn?S.other+'\u2019s is all in. Add anything you\u2019re missing.':S.other+'\u2019s isn\u2019t all in yet either.'}
+function where(m){return m.month>=today().slice(0,7)?'Still under way.':m.mineIn?'Yours is all in. Waiting for '+S.other+'\u2019s.':m.theirsIn?S.other+'\u2019s is all in. Add anything you\u2019re missing.':S.other+'\u2019s isn\u2019t all in yet either.'}
 function came(n){return Math.abs(n)<.005?'It came out even.':'It came to '+money(Math.abs(n))+' for '+(n>0?'you.':S.other+'.')}
 var M=null;
 function open(m){M=null;go('month');call('month',m).then(function(r){M=r;draw()}).catch(function(){toast('Couldn\u2019t load that month. Try again when you\u2019re online.');go('home')})}
