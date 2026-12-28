@@ -159,7 +159,7 @@ function open(m){M=null;go('month');call('month',m).then(function(r){M=r;draw()}
 function monthView(){
   if(!M)return[back('Month'),el('p',{class:'soft',text:'Loading'})];
   var out=[back(month(M.month)+' '+M.month.slice(0,4)),el('p',{text:M.agreed?'Agreed. '+came(M.owed):owes(M.owed)+'.',style:'font-weight:600'}),
-    el('p',{class:'soft',text:'You cover '+Math.round(M.split*100)+'% of groceries and alcohol, and '+Math.round(M.halves*100)+'% of household items.'})];
+    el('p',{class:'soft',text:'You cover '+Math.round(M.split*100)+'% of groceries, '+Math.round(M.alcohol*100)+'% of alcohol and '+Math.round(M.halves*100)+'% of household items.'})];
   [[false,S.other+'\u2019s shopping',M.theirs],[true,'Your shopping',M.mine]].forEach(function(g){
     var list=M.items.filter(function(x){return x.mine===g[0]}).sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0}),s=el('section',{},el('h2',{text:g[1]+', '+money(g[2])}));
     if(!list.length)s.append(el('p',{class:'soft',text:'Nothing yet.'}));
