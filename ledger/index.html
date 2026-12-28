@@ -237,8 +237,8 @@ function read(text){
 function catchUp(){
   var out=[back('Catch up from ANZ')];
   if(!file){
-    var s=el('section',{},el('h2',{text:'1. Get the file'}),el('ol',{},el('li',{text:'On a computer, log in to ANZ Internet Banking and open the account you shop with.'}),el('li',{text:'Choose Download, set the dates'+(S.oldEnd?' from '+date(S.oldEnd).toLocaleDateString('en-AU',{day:'numeric',month:'long'}):'')+', and pick CSV (the Excel option).'}),el('li',{text:'Open this page there with the same link, or send the file to your phone.'})),
-      el('h2',{text:'2. Choose it'}),el('input',{type:'file',id:'pick','aria-label':'ANZ file',accept:'.csv,text/csv,text/plain,text/comma-separated-values,application/vnd.ms-excel',onchange:function(){
+    var s=el('section',{},el('h2',{text:'1. Get the file'}),el('ol',{},el('li',{text:'Open this page on your iPad, with the same link. Do the rest there.'}),el('li',{text:'In a new Safari tab, log in to ANZ Internet Banking (the website, not the app) and open the account you shop with.'}),el('li',{text:'Choose Download, set the dates'+(S.oldEnd?' from '+date(S.oldEnd).toLocaleDateString('en-AU',{day:'numeric',month:'long'}):'')+', and pick CSV (the Excel option).'}),el('li',{text:'When it has downloaded, come back to this page.'})),
+      el('h2',{text:'2. Choose it'}),el('p',{text:'Tap below and pick the file. It\u2019s usually in Downloads.'}),el('input',{type:'file',id:'pick','aria-label':'ANZ file',accept:'.csv,text/csv,text/plain,text/comma-separated-values,application/vnd.ms-excel',onchange:function(){
         var f=this.files[0];if(!f)return;f.text().then(read).then(function(l){if(!l.length){toast('No purchases found. Check it\u2019s the CSV file from ANZ.');return}file=l;file.more=false;draw()}).catch(function(){toast('Couldn\u2019t read that file.')})}}),
       el('p',{class:'soft',style:'margin-top:12px',text:'The file is read on this device. Only the purchases you tick are sent.'}));
     out.push(s);return out;
